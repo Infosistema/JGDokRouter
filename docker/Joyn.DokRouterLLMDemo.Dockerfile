@@ -15,10 +15,15 @@ RUN --mount=type=secret,id=nuget_token \
     if [ -z "$NUGET_AUTH_TOKEN" ]; then echo "Missing secret nuget_token: docker build --secret id=nuget_token,env=NUGET_AUTH_TOKEN ..." >&2; exit 1; fi && \
     dotnet restore "./Runners/Joyn.DokRouterLLMDemo/Joyn.DokRouterLLMDemo.csproj" --configfile "./NuGet.config"
 COPY . .
-RUN dotnet build "./Runners/Joyn.DokRouterLLMDemo/Joyn.DokRouterLLMDemo.csproj" -o /app/build
+# dotnet build and dotnet publish restore again, and can need the feeds, so they get the token too
+RUN --mount=type=secret,id=nuget_token \
+    export NUGET_AUTH_TOKEN="$(cat /run/secrets/nuget_token 2>/dev/null)" && \
+    dotnet build "./Runners/Joyn.DokRouterLLMDemo/Joyn.DokRouterLLMDemo.csproj" -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "./Runners/Joyn.DokRouterLLMDemo/Joyn.DokRouterLLMDemo.csproj" -c Release -o /app/publish
+RUN --mount=type=secret,id=nuget_token \
+    export NUGET_AUTH_TOKEN="$(cat /run/secrets/nuget_token 2>/dev/null)" && \
+    dotnet publish "./Runners/Joyn.DokRouterLLMDemo/Joyn.DokRouterLLMDemo.csproj" -c Release -o /app/publish
 
 FROM base AS final
 WORKDIR /app
